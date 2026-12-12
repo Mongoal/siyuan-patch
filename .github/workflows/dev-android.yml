@@ -44,9 +44,16 @@ jobs:
           git status
 
       - name: Clone siyuan-android
-        # dev 分支内核配 siyuan-android@main;CI 海外,删阿里云镜像走官方源
+        # 优先匹配同名 tag/分支(避免 main 已领先到下一 alpha 版导致壳与内核版本错配),无同名时回退 main;CI 海外删阿里云镜像走官方源
         run: |
-          git clone --branch main --depth=1 https://github.com/siyuan-note/siyuan-android.git ${{ env.ANDROID_DIR }}
+          ANDROID_REF="${{ github.event.inputs.branch }}"
+          if ! git ls-remote --exit-code https://github.com/siyuan-note/siyuan-android.git "refs/tags/$ANDROID_REF" "refs/heads/$ANDROID_REF" >/dev/null 2>&1; then
+            echo "==> siyuan-android 无同名 ref '$ANDROID_REF'，回退 main"
+            ANDROID_REF="main"
+          else
+            echo "==> siyuan-android 匹配同名 ref '$ANDROID_REF'"
+          fi
+          git clone --branch "$ANDROID_REF" --depth=1 https://github.com/siyuan-note/siyuan-android.git ${{ env.ANDROID_DIR }}
           cd ${{ env.ANDROID_DIR }}
           sed -i '/maven.aliyun.com/d' build.gradle
           mkdir -p app/src/main/assets app/libs
